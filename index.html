@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="从 Warcraft Logs 同步的个人团本专精统计">
+  <title>团本统计</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body class="snapshot-view" data-source="snapshot">
+  <main class="shell">
+    <header class="page-header">
+      <div>
+        <p class="source" data-en="WARCRAFT LOGS · DATA SNAPSHOT">WARCRAFT LOGS · 数据快照</p>
+        <h1 data-en="Raid rankings">团本统计</h1>
+        <p class="subtitle" data-en="12.2 PTR · The Worldcore, The Gearhold and the Calibration Chamber">12.2 PTR · 世界之核、齿轮堡与校准室</p>
+      </div>
+      <div class="language-toggle segmented" aria-label="Language">
+        <button type="button" data-language="zh" aria-pressed="true" lang="zh-CN">中文</button>
+        <button type="button" data-language="en" aria-pressed="false" lang="en">English</button>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="榜单筛选">
+      <fieldset>
+        <legend data-en="Mode">玩法</legend>
+        <div id="difficulty" class="segmented">
+          <button type="button" data-value="3" aria-pressed="false" data-en="Normal">普通</button>
+          <button type="button" data-value="4" aria-pressed="true" data-en="Heroic">英雄</button>
+          <button type="button" data-value="5" aria-pressed="false" data-en="Mythic">史诗</button>
+          <button type="button" data-value="0" aria-pressed="false" data-en="Single Dummy (5 min)">单木桩 · 5 分钟</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend data-en="Sort by">排序方式</legend>
+        <div id="sort" class="segmented">
+          <button type="button" data-value="median" aria-pressed="true" data-en="Median">按中位数</button>
+          <button type="button" data-value="p95" aria-pressed="false" data-en="95th percentile">按 95% 百分位</button>
+          <button type="button" data-value="peak" aria-pressed="false" data-en="Maximum">按最高值</button>
+        </div>
+      </fieldset>
+      <label class="boss-filter">
+        <span data-en="Boss">首领</span>
+        <span class="select-shell"><select id="boss"><option value="">全部首领</option></select></span>
+      </label>
+    </section>
+
+    <div class="meta" aria-live="polite">
+      <p id="coverage">正在读取快照…</p>
+      <p id="status"></p>
+    </div>
+
+    <section class="section" aria-labelledby="damage">
+      <div class="section-heading"><h2 id="damage">Damage</h2><span data-en="DPS">伤害 / DPS</span></div>
+      <div class="damage-grid">
+        <article class="panel"><h3 data-en="Damage">输出</h3><div id="dps-ranking" class="ranking"></div></article>
+        <article class="panel"><h3 data-en="Tanks">坦克</h3><div id="tank-ranking" class="ranking"></div></article>
+      </div>
+    </section>
+    <section class="section" aria-labelledby="healing">
+      <div class="section-heading healing-heading"><h2 id="healing">Healing</h2><span id="healing-metric">有效治疗 / HPS</span></div>
+      <article class="panel"><h3 data-en="Healers">治疗</h3><div id="healer-ranking" class="ranking"></div></article>
+    </section>
+  </main>
+
+</body>
+</html>
