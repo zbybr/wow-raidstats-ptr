@@ -52,23 +52,16 @@
   background: color-mix(in srgb, var(--talent-color) calc(var(--pick-rate) * .46), #181c2a);
   border: 1px solid #5a6278; white-space: nowrap;
 }
-.talent-node:is(:hover, :focus) { z-index: 2; }
 .talent-tooltip {
-  display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: min(200px, 55vw); padding: 6px 8px; text-align: left;
+  position: fixed; z-index: 1000; width: max-content; max-width: min(220px, calc(100vw - 16px));
+  padding: 6px 8px; text-align: left; font-size: .875rem; color: var(--text);
   border: 1px solid #616982; border-radius: 6px; background: #171b28; box-shadow: 0 3px 12px #090b13aa;
-  pointer-events: none;
+  overflow-wrap: anywhere; pointer-events: none;
 }
 .talent-tooltip span { display: block; }
-.talent-node:is(:hover, :focus) .talent-tooltip { display: block; }
-.talent-node:is(:hover, :focus) .talent-choice-tooltip { display: grid; }
 .talent-choice-tooltip {
-  grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px;
-  max-width: min(250px, calc(100vw - 70px)); text-align: center; pointer-events: auto;
-  transform: translateX(calc(-50% + var(--tooltip-shift, 0px)));
-}
-.talent-choice-tooltip::after {
-  content: ""; position: absolute; inset: 100% 0 auto; height: 7px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px;
+  max-width: min(250px, calc(100vw - 16px)); text-align: center;
 }
 .talent-choice-option { min-width: 0; }
 .talent-choice-option img {

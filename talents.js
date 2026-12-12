@@ -5,6 +5,7 @@ const raidTalents = (() => {
   const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
   let openSpec = "";
   let openRow;
+  let activeTooltip;
   let talentSnapshotPromise;
   const iconBundles = new Map();
 
@@ -113,6 +114,32 @@ const raidTalents = (() => {
     return icon;
   }
 
+  function hideTooltip() {
+    activeTooltip?.tooltip.remove();
+    activeTooltip = null;
+  }
+
+  function positionTooltip() {
+    if (!activeTooltip) return;
+    const { marker, tooltip } = activeTooltip;
+    const anchor = marker.getBoundingClientRect();
+    const viewport = document.documentElement;
+    if (!marker.isConnected || !anchor.width || anchor.bottom <= 0 || anchor.top >= viewport.clientHeight
+      || anchor.right <= 0 || anchor.left >= viewport.clientWidth) {
+      hideTooltip();
+      return;
+    }
+
+    const gap = 7;
+    const edge = 8;
+    const { width, height } = tooltip.getBoundingClientRect();
+    const centered = anchor.left + (anchor.width - width) / 2;
+    const above = anchor.top - height - gap;
+    const top = above >= edge ? above : anchor.bottom + gap;
+    tooltip.style.left = Math.max(edge, Math.min(centered, viewport.clientWidth - width - edge)) + "px";
+    tooltip.style.top = Math.max(edge, Math.min(top, viewport.clientHeight - height - edge)) + "px";
+  }
+
   function nodeMarker(node, sampleCount, icons, summarizeChoice = false) {
     const primary = node.entries.reduce((best, entry) => entry.count > best.count ? entry : best);
     const selected = summarizeChoice ? primary.count : node.count;
@@ -138,20 +165,25 @@ const raidTalents = (() => {
         option.append(spellIcon(entry, icons), label);
         tooltip.append(option);
       }
-      function fitTooltip() {
-        const bounds = marker.closest(".talent-content").getBoundingClientRect();
-        const anchor = marker.getBoundingClientRect();
-        const width = tooltip.offsetWidth;
-        const centered = anchor.left + (anchor.width - width) / 2;
-        const left = Math.max(bounds.left + 4, Math.min(centered, bounds.right - width - 4));
-        tooltip.style.setProperty("--tooltip-shift", (left - centered) + "px");
-      }
-      marker.addEventListener("pointerenter", fitTooltip);
-      marker.addEventListener("focus", fitTooltip);
     } else {
       for (const label of labels) tooltip.append(el("span", "", label));
     }
-    marker.append(spellIcon(primary, icons), el("span", "talent-node-rate", percentage(selected, total)), tooltip);
+    function showTooltip() {
+      if (activeTooltip?.marker !== marker) {
+        hideTooltip();
+        activeTooltip = { marker, tooltip };
+        document.body.append(tooltip);
+      }
+      positionTooltip();
+    }
+    function dismissTooltip() {
+      if (activeTooltip?.marker === marker) hideTooltip();
+    }
+    marker.addEventListener("pointerenter", showTooltip);
+    marker.addEventListener("pointerleave", dismissTooltip);
+    marker.addEventListener("focus", showTooltip);
+    marker.addEventListener("blur", dismissTooltip);
+    marker.append(spellIcon(primary, icons), el("span", "talent-node-rate", percentage(selected, total)));
     return marker;
   }
 
@@ -199,6 +231,7 @@ const raidTalents = (() => {
   }
 
   function collapse() {
+    hideTooltip();
     openRow?.(false);
     openRow = null;
     openSpec = "";
@@ -230,6 +263,7 @@ const raidTalents = (() => {
     }
 
     async function show() {
+      hideTooltip();
       openRow?.(false);
       openRow = setOpen;
       openSpec = spec;
@@ -258,6 +292,11 @@ const raidTalents = (() => {
     if (openSpec === spec) show();
   }
 
+  document.addEventListener("scroll", positionTooltip, { capture: true, passive: true });
+  window.addEventListener("resize", positionTooltip);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") hideTooltip();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) collapse();
   });
