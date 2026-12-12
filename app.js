@@ -29,7 +29,7 @@ async function snapshotStats() {
     ? " · " + formatter.format(data.pendingReports) + translate(" 份战报待处理", " reports pending")
     : "";
   statusLine.textContent = stamp + pending;
-  return {...result, groups, icons: data.icons};
+  return {...result, groups, icons: data.icons, talentRevision: data.talentRevision};
 }
 const roles = ["dps", "tank", "healer"];
 const panel = Object.fromEntries(roles.map(role => [role, document.querySelector("#" + role + "-ranking")]));
@@ -113,7 +113,7 @@ function valueCell(row, metric, link) {
   return cell;
 }
 
-function renderRanking(role, rows, icons) {
+function renderRanking(role, rows, icons, talentBoss) {
   if (!rows.length) {
     panel[role].replaceChildren(el("p", "empty", translate("当前筛选暂无记录", "No matching records")));
     return;
@@ -177,6 +177,7 @@ function renderRanking(role, rows, icons) {
       valueCell(row, "peak", Boolean(row.link)),
       el("td", "sample-count", row.count.toLocaleString("zh-CN")),
     );
+    if (talentBoss) raidTalents.attach(spec, identity, row, tr, talentBoss);
   });
   panel[role].replaceChildren(table);
 }
@@ -186,6 +187,8 @@ async function refreshStats() {
   const next = new AbortController();
   statsRequest = next;
   const query = filters();
+  const hasTalentUI = typeof raidTalents !== "undefined";
+  if (hasTalentUI && state.difficulty !== "0" && !state.boss) raidTalents.collapse();
   try {
     const result = isSnapshot ? await snapshotStats() : await request("/api/stats?" + query, { signal: next.signal });
     if (next.signal.aborted) return;
@@ -193,13 +196,13 @@ async function refreshStats() {
     document.querySelector("#healing").textContent = training ? translate("治疗专精", "Healer specializations") : "Healing";
     document.querySelector("#healing-metric").textContent = training ? translate("伤害 / DPS", "DPS") : translate("有效治疗 / HPS", "HPS");
     renderBosses(result.bosses);
-    for (const role of roles) renderRanking(role, result.groups[role], result.icons);
-    const { fights, samples, kills, wipes, unclassified } = result.counts;
+    const talentBoss = hasTalentUI && (!isSnapshot || result.talentRevision) ? bossSelect.value : "";
+    for (const role of roles) renderRanking(role, result.groups[role], result.icons, talentBoss);
+    const { fights, samples, kills, wipes } = result.counts;
     coverage.textContent = fights
       ? [formatter.format(fights) + (training ? translate(" 场完成", " completed") : translate(" 场战斗", " fights")),
           formatter.format(samples) + translate(" 条样本", " samples"),
-          training ? "" : kills + translate(" 击杀 / ", " kills / ") + wipes + translate(" 灭团", " wipes"),
-          unclassified ? unclassified + translate(" 条专精未识别", " unrecognized specs") : ""]
+          training ? "" : kills + translate(" 击杀 / ", " kills / ") + wipes + translate(" 灭团", " wipes")]
           .filter(Boolean).join("  ·  ")
       : translate("暂无符合筛选的战斗记录", "No matching fights");
     if (exportButton) {
@@ -233,6 +236,12 @@ function renderStatus() {
     busy: "A WCL sync is already running.", paused: "Waiting for the WCL API limit to reset.",
     auth: "Please reconnect to WCL.", error: "WCL sync failed.",
   };
+  const publishingEN = {
+    current: "WCL check complete. GitHub already has the latest snapshot.",
+    updated: "WCL check complete. Snapshot pushed to GitHub.",
+    incomplete: "Some reports still need processing. The public snapshot was not updated.",
+    failed: "WCL synced. GitHub publishing failed.",
+  };
   const counts = [
     (!running && current.lastSync) ? translate("上次同步 ", "Last synced ")
       + (language === "en" ? dateFormatterEN : dateFormatter).format(current.lastSync * 1000) : "",
@@ -242,7 +251,7 @@ function renderStatus() {
     skipped ? formatter.format(skipped) + translate(" 份归档或无权限", " archived or unavailable") : "",
     failed ? formatter.format(failed) + translate(" 份缺少明细", " missing details") : "",
     (!running && current.incomplete) ? translate("同步未完成", "Sync incomplete") : "",
-    translate(current.message, messagesEN[current.phase] || ""),
+    translate(current.message, publishingEN[current.publish] || messagesEN[current.phase] || ""),
   ];
   statusLine.textContent = counts.filter(Boolean).join("  ·  ");
   statusLine.className = ["error", "auth", "paused"].includes(current.phase) ? "problem" : "";
@@ -300,7 +309,6 @@ for (const button of choices) {
   button.addEventListener("click", () => {
     language = button.dataset.language;
     document.documentElement.lang = translate("zh-CN", "en");
-    document.title = translate("团本统计", "Raid rankings");
     for (const [el, chinese] of translations) el.textContent = translate(chinese, el.dataset.en);
     for (const choice of choices) choice.setAttribute("aria-pressed", String(choice === button));
     if (!isSnapshot) renderStatus();
