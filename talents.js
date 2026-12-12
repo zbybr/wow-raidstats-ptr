@@ -6,6 +6,18 @@ const raidTalents = (() => {
   let openSpec = "";
   let openRow;
   let talentSnapshotPromise;
+  const iconBundles = new Map();
+
+  function loadTalentIcons(spec) {
+    const classId = spec.split("-")[0];
+    if (!iconBundles.has(classId)) {
+      iconBundles.set(classId, request("./talent-icons/" + encodeURIComponent(classId) + ".json").catch(error => {
+        iconBundles.delete(classId);
+        throw error;
+      }));
+    }
+    return iconBundles.get(classId);
+  }
 
   function loadTalentSnapshot(revision) {
     talentSnapshotPromise ??= request("./talent-snapshot.json?v=" + encodeURIComponent(revision)).catch(error => {
@@ -42,7 +54,7 @@ const raidTalents = (() => {
     return total ? percent.format(count / total) : "—";
   }
 
-  function treeGraph(nodes, sampleCount, title) {
+  function treeGraph(nodes, sampleCount, title, icons) {
     const graph = el("div", "talent-graph");
     graph.setAttribute("role", "group");
     graph.setAttribute("aria-label", title);
@@ -83,7 +95,7 @@ const raidTalents = (() => {
 
     for (const node of nodes) {
       const [x, y] = positions.get(node.id);
-      const marker = nodeMarker(node, sampleCount);
+      const marker = nodeMarker(node, sampleCount, icons);
       marker.style.setProperty("--node-x", x + "%");
       marker.style.setProperty("--node-y", y + "%");
       graph.append(marker);
@@ -91,18 +103,17 @@ const raidTalents = (() => {
     return graph;
   }
 
-  function spellIcon(entry) {
+  function spellIcon(entry, icons) {
     const icon = el("img");
-    if (/^[a-z0-9_-]+$/i.test(entry.icon)) {
-      icon.src = "https://wow.zamimg.com/images/wow/icons/medium/" + entry.icon.toLowerCase() + ".jpg";
-    }
+    const name = entry.icon.toLowerCase().replace(/\.tga$/, "");
+    icon.src = icons[name] || icons.inv_misc_questionmark;
     icon.alt = "";
     icon.loading = "lazy";
     icon.width = icon.height = 30;
     return icon;
   }
 
-  function nodeMarker(node, sampleCount, summarizeChoice = false) {
+  function nodeMarker(node, sampleCount, icons, summarizeChoice = false) {
     const primary = node.entries.reduce((best, entry) => entry.count > best.count ? entry : best);
     const selected = summarizeChoice ? primary.count : node.count;
     const total = summarizeChoice ? node.count : sampleCount;
@@ -124,7 +135,7 @@ const raidTalents = (() => {
         const option = el("div", "talent-choice-option");
         const label = el("span", "talent-choice-label", entry.name + " · ");
         label.append(el("span", "talent-choice-rate", percentage(entry.count, optionTotal)));
-        option.append(spellIcon(entry), label);
+        option.append(spellIcon(entry, icons), label);
         tooltip.append(option);
       }
       function fitTooltip() {
@@ -140,17 +151,17 @@ const raidTalents = (() => {
     } else {
       for (const label of labels) tooltip.append(el("span", "", label));
     }
-    marker.append(spellIcon(primary), el("span", "talent-node-rate", percentage(selected, total)), tooltip);
+    marker.append(spellIcon(primary, icons), el("span", "talent-node-rate", percentage(selected, total)), tooltip);
     return marker;
   }
 
-  function talentColumn(heading, nodes, count) {
+  function talentColumn(heading, nodes, count, icons) {
     const section = el("section", "talent-column");
-    section.append(el("h4", "", heading), treeGraph(nodes, count, heading));
+    section.append(el("h4", "", heading), treeGraph(nodes, count, heading, icons));
     return section;
   }
 
-  function heroBranch(branch, sampleCount) {
+  function heroBranch(branch, sampleCount, icons) {
     const section = el("section", "talent-column");
     const label = formatter.format(branch.count) + " (" + percentage(branch.count, sampleCount) + ")";
     const title = el("h4", "", branch.name);
@@ -161,13 +172,13 @@ const raidTalents = (() => {
       .sort((a, b) => a.y - b.y || a.x - b.x);
     if (choices.length) {
       const list = el("div", "talent-choices");
-      for (const node of choices) list.append(nodeMarker(node, branch.count, true));
+      for (const node of choices) list.append(nodeMarker(node, branch.count, icons, true));
       section.append(list);
     }
     return section;
   }
 
-  function render(container, data, color) {
+  function render(container, data, color, icons) {
     container.style.setProperty("--talent-color", color);
     const heading = el("div", "talent-heading");
     heading.append(
@@ -178,11 +189,11 @@ const raidTalents = (() => {
     const chart = el("div", "talent-chart");
     const heroes = el("section", "talent-heroes");
     heroes.append(el("h4", "", translate("英雄天赋", "Hero talents")));
-    for (const branch of data.heroes) heroes.append(heroBranch(branch, data.known));
+    for (const branch of data.heroes) heroes.append(heroBranch(branch, data.known, icons));
     chart.append(
-      talentColumn(translate("职业天赋", "Class talents"), data.classNodes, data.known),
+      talentColumn(translate("职业天赋", "Class talents"), data.classNodes, data.known, icons),
       heroes,
-      talentColumn(translate("专精天赋", "Spec talents"), data.specNodes, data.known),
+      talentColumn(translate("专精天赋", "Spec talents"), data.specNodes, data.known, icons),
     );
     container.replaceChildren(heading, chart);
   }
@@ -225,8 +236,11 @@ const raidTalents = (() => {
       setOpen(true);
       content.textContent = translate("正在读取天赋数据…", "Loading talent data…");
       try {
-        const data = isSnapshot ? await snapshotTalents(difficulty, boss, spec) : await request("/api/talents?" + query);
-        if (content.isConnected && !detail.hidden) render(content, data, row.color);
+        const [data, icons] = await Promise.all([
+          isSnapshot ? snapshotTalents(difficulty, boss, spec) : request("/api/talents?" + query),
+          loadTalentIcons(spec),
+        ]);
+        if (content.isConnected && !detail.hidden) render(content, data, row.color, icons);
       } catch {
         if (content.isConnected && !detail.hidden) {
           content.textContent = translate("天赋数据读取失败。收起后重试。", "Could not load talents. Collapse and reopen to retry.");
