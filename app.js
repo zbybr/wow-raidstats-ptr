@@ -2,6 +2,7 @@
 
 const state = { difficulty: "4", sort: "median", boss: "" };
 const isSnapshot = document.body.dataset.source === "snapshot";
+const talentPanel = typeof raidTalents === "undefined" ? null : raidTalents;
 let language = "zh";
 const translate = (zh, en) => language === "en" ? en : zh;
 let snapshotPromise;
@@ -177,7 +178,7 @@ function renderRanking(role, rows, icons, talentBoss) {
       valueCell(row, "peak", Boolean(row.link)),
       el("td", "sample-count", row.count.toLocaleString("zh-CN")),
     );
-    if (talentBoss) raidTalents.attach(spec, identity, row, tr, talentBoss);
+    if (talentBoss) talentPanel.attach(spec, identity, row, tr, talentBoss);
   });
   panel[role].replaceChildren(table);
 }
@@ -187,8 +188,6 @@ async function refreshStats() {
   const next = new AbortController();
   statsRequest = next;
   const query = filters();
-  const hasTalentUI = typeof raidTalents !== "undefined";
-  if (hasTalentUI && state.difficulty !== "0" && !state.boss) raidTalents.collapse();
   try {
     const result = isSnapshot ? await snapshotStats() : await request("/api/stats?" + query, { signal: next.signal });
     if (next.signal.aborted) return;
@@ -196,7 +195,7 @@ async function refreshStats() {
     document.querySelector("#healing").textContent = training ? translate("治疗专精", "Healer specializations") : "Healing";
     document.querySelector("#healing-metric").textContent = training ? translate("伤害 / DPS", "DPS") : translate("有效治疗 / HPS", "HPS");
     renderBosses(result.bosses);
-    const talentBoss = hasTalentUI && (!isSnapshot || result.talentRevision) ? bossSelect.value : "";
+    const talentBoss = talentPanel && (!isSnapshot || result.talentRevision) ? bossSelect.value : "";
     for (const role of roles) renderRanking(role, result.groups[role], result.icons, talentBoss);
     const { fights, samples, kills, wipes } = result.counts;
     coverage.textContent = fights
@@ -288,6 +287,7 @@ for (const key of ["difficulty", "sort"]) {
   controls.addEventListener("click", event => {
     const button = event.target.closest("button[data-value]");
     if (!button || state[key] === button.dataset.value) return;
+    talentPanel?.collapse();
     state[key] = button.dataset.value;
     if (key === "difficulty") bossSelect.disabled = true;
     controls.querySelectorAll("button").forEach(option => {
@@ -298,7 +298,8 @@ for (const key of ["difficulty", "sort"]) {
 }
 
 bossSelect.addEventListener("change", () => {
-  if (state.difficulty === "0") return;
+  if (state.difficulty === "0" || state.boss === bossSelect.value) return;
+  talentPanel?.collapse();
   state.boss = bossSelect.value;
   refreshStats();
 });
@@ -307,6 +308,8 @@ const translations = [...document.querySelectorAll("[data-en]")].map(el => [el, 
 const choices = [...document.querySelectorAll("[data-language]")];
 for (const button of choices) {
   button.addEventListener("click", () => {
+    if (language === button.dataset.language) return;
+    talentPanel?.collapse();
     language = button.dataset.language;
     document.documentElement.lang = translate("zh-CN", "en");
     for (const [el, chinese] of translations) el.textContent = translate(chinese, el.dataset.en);

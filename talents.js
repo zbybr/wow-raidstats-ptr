@@ -244,5 +244,9 @@ const raidTalents = (() => {
     if (openSpec === spec) show();
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) collapse();
+  });
+
   return { attach, collapse };
 })();
