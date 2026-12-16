@@ -66,9 +66,13 @@ function bosses(){
   }
  }
 }
+const armorSlots=new Set(['头部','肩部','背部','胸部','手腕','手部','腰部','腿部','脚部']);
 const armorTypes=new Set(['布甲','皮甲','锁甲','板甲']);
 const weaponTypes=new Set(loot.filter(x=>['单手','双手','远程'].includes(x.slot)).map(x=>x.kind));
 function matchesSlot(x,s){
+ if(s==='任意部位')return armorSlots.has(x.slot)||x.kind==='套装兑换物';
+ if(s==='任意双手')return x.slot==='双手';
+ if(s==='任意单手')return x.slot==='单手';
  if(s==='异闻装备')return !!x.fabled;
  if(s==='任意护甲')return armorTypes.has(x.kind);
  if(s==='任意武器')return weaponTypes.has(x.kind);
@@ -84,10 +88,10 @@ function init(){
  }
  options(dungeon,['地下堡','异闻装备'],'其他来源');
  slot.add(new Option('全部部位',''));
- const parts=['任意部位','头部','颈部','肩部','背部','胸部','手腕','手部','腰部','腿部','脚部','戒指','饰品','单手','双手','远程','盾牌','副手'];
+ const parts=['任意部位','头部','颈部','肩部','背部','胸部','手腕','手部','腰部','腿部','脚部','戒指','饰品','远程','盾牌','副手'];
  options(slot,parts,'装备部位');
  options(slot,['任意护甲',...armorTypes],'护甲类型');
- options(slot,['任意武器',...weaponTypes],'武器类型');
+ options(slot,['任意武器','任意双手','任意单手',...weaponTypes],'武器类型');
  options(slot,['套装兑换物','异闻装备'],'其他');
  $('#stat').add(new Option('全部属性',''));
  options($('#stat'),['力量','敏捷','智力','暴击','急速','精通','全能']);
