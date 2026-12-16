@@ -189,4 +189,17 @@ dialog input { width: 100%; padding: 8px 9px; margin-top: 4px; border: 1px solid
 .language-toggle { flex: 0 0 auto; }
 
 .controls .segmented { flex-wrap: wrap; }
+#training-filters { display: grid; grid-template-columns: 0.8fr 1fr 1.1fr; gap: 10px; }
+#training-filters label { min-width: 0; }
+#training-filters select:disabled { color: var(--muted); opacity: .75; }
+@media (max-width: 1150px) {
+  .controls:has(#training-filters:not([hidden])) { grid-template-columns: auto minmax(0, 1fr); }
+  #training-filters { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .controls:has(#training-filters:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #training-filters { gap: 6px; }
+  #training-filters select { padding-left: 7px; padding-right: 24px; }
+  #training-filters .select-shell::after { right: 9px; }
+}
 html[lang=en] .percentile-heading { white-space: normal; }

@@ -1,6 +1,12 @@
 "use strict";
 
 const state = { difficulty: "4", sort: "median", boss: "" };
+const trainingFilters = document.querySelector("#training-filters");
+const trainingFields = ["targets", "minutes", "layout"].map(id => document.getElementById(id));
+let trainingOptions = [];
+let trainingId = "53728"; // Preserve the original single-target, five-minute ranking.
+let preferredLayout = "Stacked";
+const selectedBoss = () => state.difficulty === "0" ? trainingId : state.boss;
 const isSnapshot = document.body.dataset.source === "snapshot";
 const talentPanel = typeof raidTalents === "undefined" ? null : raidTalents;
 let language = "zh";
@@ -16,7 +22,7 @@ function snapshot() {
 
 async function snapshotStats() {
   const data = await snapshot();
-  const boss = state.difficulty === "0" ? "all" : state.boss || "all";
+  const boss = selectedBoss() || "all";
   const result = data.rankings[state.difficulty][boss];
   const groups = Object.fromEntries(Object.entries(result.groups).map(([role, rows]) => [
     role, [...rows].sort((a, b) => b[state.sort] - a[state.sort] || b.count - a.count),
@@ -70,17 +76,30 @@ async function request(url, options) {
 
 function filters() {
   const params = new URLSearchParams({ difficulty: state.difficulty, sort: state.sort });
-  if (state.boss && state.difficulty !== "0") params.set("boss", state.boss);
+  if (selectedBoss()) params.set("boss", selectedBoss());
   return params;
 }
 
 function renderBosses(bosses) {
   const training = state.difficulty === "0";
   bossSelect.disabled = training;
+  document.querySelector("#raid-filter").hidden = training;
+  trainingFilters.hidden = !training;
   if (training) {
-    bossSelect.replaceChildren(new Option(
-      translate("单木桩 · 5 分钟", "Single Dummy · 5 min"), bosses[0]?.id ?? "",
-    ));
+    trainingOptions = bosses;
+    const scenario = bosses.find(b => String(b.id) === trainingId);
+    const [targets, minutes, layout] = trainingFields;
+    const values = key => [...new Set(bosses.map(b => b[key]))].sort((a, b) => a - b);
+    targets.replaceChildren(...values("targets").map(n => new Option(n, n)));
+    minutes.replaceChildren(...values("minutes").map(n => new Option(n + translate(" 分钟", " min"), n)));
+    targets.value = scenario.targets;
+    minutes.value = scenario.minutes;
+    layout.disabled = scenario.targets === 1;
+    layout.replaceChildren(...(layout.disabled ? [new Option(translate("单目标", "Single"), "")] : [
+      new Option(translate("集中", "Stacked"), "Stacked"),
+      new Option(translate("分散", "Spread"), "Spread"),
+    ]));
+    layout.value = scenario.layout;
     return;
   }
   const options = [new Option(translate("全部首领", "All bosses"), "")];
@@ -195,7 +214,7 @@ async function refreshStats() {
     document.querySelector("#healing").textContent = training ? translate("治疗专精", "Healer specializations") : "Healing";
     document.querySelector("#healing-metric").textContent = training ? translate("伤害 / DPS", "DPS") : translate("有效治疗 / HPS", "HPS");
     renderBosses(result.bosses);
-    const talentBoss = talentPanel && (!isSnapshot || result.talentRevision) ? bossSelect.value : "";
+    const talentBoss = talentPanel && (!isSnapshot || result.talentRevision) ? selectedBoss() : "";
     for (const role of roles) renderRanking(role, result.groups[role], result.icons, talentBoss);
     const { fights, samples, kills, wipes } = result.counts;
     coverage.textContent = fights
@@ -204,6 +223,7 @@ async function refreshStats() {
           training ? "" : kills + translate(" 击杀 / ", " kills / ") + wipes + translate(" 灭团", " wipes")]
           .filter(Boolean).join("  ·  ")
       : translate("暂无符合筛选的战斗记录", "No matching fights");
+    renderCalibrationProgress();
     if (exportButton) {
       exportButton.setAttribute("aria-disabled", String(!samples));
       if (samples) exportButton.href = "/api/export?" + query;
@@ -218,13 +238,31 @@ async function refreshStats() {
   }
 }
 
+const calibrationProgress = el("p");
+if (!isSnapshot) coverage.after(calibrationProgress);
+
+function renderCalibrationProgress() {
+  if (isSnapshot) return;
+  const reports = importStatus?.calibrationPending || 0;
+  const talents = importStatus?.calibrationTalentPending || 0;
+  const message = state.difficulty !== "0" ? "" : reports
+    ? translate("校准室战报待处理 ", "Calibration reports pending: ") + formatter.format(reports)
+    : talents ? translate("校准室天赋待补录 ", "Calibration talent reports pending: ")
+      + formatter.format(talents) + translate(" 份报告", "") : "";
+  if (calibrationProgress.textContent !== message) calibrationProgress.textContent = message;
+  calibrationProgress.hidden = !message;
+}
+
 function renderStatus() {
   const current = importStatus;
   if (!current) return;
   const running = current.phase === "running";
   const waiting = current.retryAt * 1000 > Date.now();
-  syncButton.disabled = running || waiting;
-  syncButton.textContent = running ? translate("同步中…", "Syncing…")
+  renderCalibrationProgress();
+  const background = !running && current.syncBusy;
+  syncButton.disabled = running || waiting || background;
+  syncButton.textContent = background ? translate("后台处理中…", "Processing…")
+    : running ? translate("同步中…", "Syncing…")
     : current.incomplete ? translate("继续同步", "Resume WCL sync") : translate("同步 WCL", "Sync WCL");
   const scanned = current.reports.done ?? 0;
   const pending = current.reports.pending ?? 0;
@@ -247,6 +285,9 @@ function renderStatus() {
     (scanned || running) ? translate("已处理 ", "Processed ") + formatter.format(scanned)
       + translate(" 份报告", " reports") : "",
     pending ? formatter.format(pending) + translate(" 份待处理", " pending") : "",
+    current.calibrationTalentPending && !current.calibrationPending
+      ? translate("校准室天赋待补录 ", "Calibration talent reports pending: ")
+        + formatter.format(current.calibrationTalentPending) + translate(" 份报告", "") : "",
     skipped ? formatter.format(skipped) + translate(" 份归档或无权限", " archived or unavailable") : "",
     failed ? formatter.format(failed) + translate(" 份缺少明细", " missing details") : "",
     (!running && current.incomplete) ? translate("同步未完成", "Sync incomplete") : "",
@@ -263,7 +304,9 @@ async function refreshStatus() {
     renderStatus();
     const backgroundUpdated = previousStatus && importStatus.phase !== "running"
       && (previousStatus.lastSync !== importStatus.lastSync
-        || previousStatus.reports.done !== importStatus.reports.done);
+        || previousStatus.reports.done !== importStatus.reports.done
+        || (state.difficulty === "0" && previousStatus.calibrationTalentPending
+          && !importStatus.calibrationTalentPending));
     if (backgroundUpdated || (importStatus.phase === "running" && Date.now() - lastRefresh >= 8_000)
         || (lastImportPhase === "running" && importStatus.phase !== "running")) {
       await refreshStats();
@@ -296,6 +339,18 @@ for (const key of ["difficulty", "sort"]) {
     refreshStats();
   });
 }
+
+trainingFilters.addEventListener("change", event => {
+  if (state.difficulty !== "0") return;
+  const [targets, minutes, layout] = trainingFields;
+  if (event.target === layout) preferredLayout = layout.value;
+  const scenario = trainingOptions.find(b => b.targets === Number(targets.value)
+    && b.minutes === Number(minutes.value) && b.layout === (b.targets === 1 ? "" : preferredLayout));
+  if (!scenario || String(scenario.id) === trainingId) return;
+  talentPanel?.collapse();
+  trainingId = String(scenario.id);
+  refreshStats();
+});
 
 bossSelect.addEventListener("change", () => {
   if (state.difficulty === "0" || state.boss === bossSelect.value) return;

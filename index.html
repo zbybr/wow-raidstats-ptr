@@ -31,7 +31,7 @@
           <button type="button" data-value="3" aria-pressed="false" data-en="Normal">普通</button>
           <button type="button" data-value="4" aria-pressed="true" data-en="Heroic">英雄</button>
           <button type="button" data-value="5" aria-pressed="false" data-en="Mythic">史诗</button>
-          <button type="button" data-value="0" aria-pressed="false" data-en="Single Dummy (5 min)">单木桩 · 5 分钟</button>
+          <button type="button" data-value="0" aria-pressed="false" data-en="Calibration Chamber">校准室</button>
         </div>
       </fieldset>
       <fieldset>
@@ -42,7 +42,21 @@
           <button type="button" data-value="peak" aria-pressed="false" data-en="Maximum">按最高值</button>
         </div>
       </fieldset>
-      <label class="boss-filter">
+      <div id="training-filters" hidden>
+        <label class="boss-filter">
+          <span data-en="Targets">目标数</span>
+          <span class="select-shell"><select id="targets"></select></span>
+        </label>
+        <label class="boss-filter">
+          <span data-en="Duration">时长</span>
+          <span class="select-shell"><select id="minutes"></select></span>
+        </label>
+        <label class="boss-filter">
+          <span data-en="Positioning">站位</span>
+          <span class="select-shell"><select id="layout"></select></span>
+        </label>
+      </div>
+      <label class="boss-filter" id="raid-filter">
         <span data-en="Boss">首领</span>
         <span class="select-shell"><select id="boss"><option value="">全部首领</option></select></span>
       </label>
