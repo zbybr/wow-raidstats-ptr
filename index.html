@@ -3,25 +3,105 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="从 Warcraft Logs 同步的个人团本专精统计">
+  <meta name="description" content="魔兽世界 PTR 前瞻 · 团本专精统计、天赋选取率与装备掉落手册">
   <title data-en="12.2 PTR Raid Statistics">12.2 PTR 团队副本统计数据</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./talents.css">
   <script src="./talents.js" defer></script>
   <script src="./app.js" defer></script>
+<style>
+html{scrollbar-gutter:stable}
+body{--tint:141,178,255;background:radial-gradient(ellipse 780px 260px at 50% -70px,rgba(var(--tint),.095),transparent 100%) no-repeat;background-color:#11131b}
+body[data-pane=loot]{--tint:249,187,100}
+.hub{border-bottom:1px solid #2a3040;background:#10131bd9}
+.hub-wrap{margin:auto;max-width:1250px;padding:16px 32px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.hub-brand{display:flex;gap:11px;align-items:center;container-type:inline-size}
+.hub-brand svg{width:38px;height:42px;filter:drop-shadow(0 0 9px #9692ff33)}
+.hub-brand strong{display:block;font:700 19px/1.25 "Segoe UI",sans-serif;letter-spacing:-.025em;color:#e1e4fc}
+
+.hub-tools{justify-self:end}
+.hub-switch{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;border-radius:15px;padding:5px;background:#0b0e16;border:1px solid #33394d;box-shadow:0 2px 8px #02071250,inset 0 2px 6px #04060b80}
+.hub-switch .plate{position:absolute;inset:5px auto 5px 5px;width:calc(50% - 5px);border-radius:10px;background:linear-gradient(115deg,rgba(var(--tint),.25),rgba(var(--tint),.115));box-shadow:inset 0 0 0 1px rgba(var(--tint),.46),inset 0 1px 0 #ffffff32,0 0 12px rgba(var(--tint),.06);z-index:-1;transition:transform .24s cubic-bezier(.25,.85,.3,1)}
+.hub-switch .plate:after{content:"";position:absolute;bottom:0;height:2px;left:18%;width:64%;background:linear-gradient(90deg,transparent,rgb(var(--tint)),transparent);filter:drop-shadow(0 0 4px rgba(var(--tint),.65))}
+[data-pane=loot] .plate{transform:translateX(100%)}
+.hub-switch button{font:650 16px/1.3 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#a3afc8;position:relative;border:none;background:transparent;border-radius:10px;display:flex;gap:11px;align-items:center;justify-content:center;min-height:46px;min-width:164px;padding:6px 21px;transition:color .16s,background-color .16s;white-space:nowrap}
+.hub-switch button[aria-selected=true]{color:#e0ebff}
+[data-pane=loot] .hub-switch button[aria-selected=true]{color:#ffe4bc}
+.hub-switch button[aria-selected=false]:hover{background:#ffffff09;color:#edf2ff}
+.hub-switch svg{width:25px;height:25px;color:currentColor;transition:transform .18s ease}
+.hub-switch button:hover svg{transform:translateY(-1px)}
+.hub-switch [aria-selected=true] svg{color:rgb(var(--tint));filter:drop-shadow(0 1px 5px rgba(var(--tint),.22))}
+.hub-csv{display:flex;align-items:center;gap:6px}
+.hub-csv svg{height:16px;width:16px}
+.shell{padding-top:30px}
+.shell h1{font-size:clamp(26px,3.1vw,38px)}
+.page-header{margin-bottom:22px}
+@media(max-width:900px){.hub-wrap{padding:14px;gap:8px}.hub-brand strong{font-size:15px}.hub-brand svg{width:29px}.hub-switch button{min-width:130px;padding:5px 14px;gap:7px;font-size:15px}.shell{padding-top:22px}}
+@media(max-width:700px){.hub-wrap{grid-template-columns:1fr auto;gap:12px}.hub-switch{grid-column:1/-1;grid-row:2}.hub-switch button{padding:4px;min-width:0;min-height:41px}.hub-brand{gap:6px}.hub-brand strong{font-size:14px}.hub-brand svg{width:24px;height:33px}.hub-tools button{font-size:13px;padding-inline:8px}.hub-switch svg{width:21px;height:21px}}
+@media(prefers-reduced-motion:reduce){.hub-switch *{transition:none!important}}
+@media(max-width:365px){.hub-brand svg{display:none}.hub-tools button{padding-inline:5px}}
+.hub-brand strong{white-space:nowrap;letter-spacing:0}
+.hub-brand svg{flex-shrink:0}
+.hub-brand .brand-dot{color:#949fc7}
+@container (max-width:340px){
+ html[lang=en] .hub-brand strong{font-size:15px}
+}
+@container (max-width:265px){
+ html[lang=en] .hub-brand strong{font-size:14px;line-height:1.32}
+ html[lang=en] .brand-dot{display:none}
+ html[lang=en] .hub-brand strong span:last-child{display:block;color:#b5c6f7;font-size:12px;letter-spacing:.04em}
+}
+@container (max-width:220px){
+ html[lang=zh-CN] .hub-brand strong{font-size:14px}
+}
+@container (max-width:179px){
+ .hub-brand svg{display:none}
+}
+</style>
+  <script src="./hub.js" defer></script>
 </head>
 <body class="snapshot-view" data-source="snapshot">
-  <main class="shell">
+
+<div class="hub">
+ <div class="hub-wrap">
+  <div class="hub-brand">
+   <svg aria-hidden="true" viewBox="0 0 44 48" fill="none">
+    <path d="M22 2 40 22 22 46 4 22Z" stroke="#7371b6" stroke-width="1.2"/>
+    <path fill="#9e9beb" d="M22 0 27 17 43 21 28 26 22 46 16 26 1 21 17 17Z"/>
+    <path fill="#e4e3ff" d="M22 0V22L17 17Z M1 21 22 22 16 26Z M22 46 22 22 28 26Z"/>
+    <path fill="#6159b8" d="M43 21 22 22 28 26Z M22 22 16 26 22 46Z"/>
+    <path d="M22 12 28 22 22 33 16 22Z" fill="#19182d"/><path d="M22 16 25 22 22 28 19 22Z" fill="#ffc880"/>
+   </svg>
+   <strong><span data-en="World of Warcraft">魔兽世界</span><span class="brand-dot"> · </span><span data-en="PTR Preview">PTR 前瞻</span></strong>
+  </div>
+  <nav class="hub-switch" role="tablist" aria-label="选择工具">
+   <span class="plate" aria-hidden="true"></span>
+   <button type="button" id="tab-rank" role="tab" aria-controls="rank" aria-selected="true">
+    <svg aria-hidden="true" viewBox="0 0 28 28" fill="currentColor"><path d="M14 1 15.6 4.3 19 4.7 16.5 7.3 17 10.5 14 9 11 10.5 11.5 7.3 9 4.7 12.4 4.3Z"/><rect x="3" y="15" width="6" height="10" rx="1.4" opacity=".75"/><rect x="11" y="12" width="6" height="13" rx="1.4"/><rect x="19" y="18" width="6" height="7" rx="1.4" opacity=".55"/></svg>
+    <span data-en="Rankings">团本统计</span>
+   </button>
+   <button type="button" id="tab-loot" role="tab" aria-controls="loot" aria-selected="false" tabindex="-1">
+    <svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 13V9c0-2.5 2-4.5 4.5-4.5h14c2.5 0 4.5 2 4.5 4.5v4M3 14v9h22v-9" fill="currentColor" fill-opacity=".13"/><path d="M2 13h9m6 0h9M8 5v8m12-8v8M8 17v6m12-6v6"/><path d="M11 11.5h6v4L14 18l-3-2.5Z" fill="currentColor"/></svg>
+    <span data-en="Loot Guide">掉落手册</span>
+   </button>
+  </nav>
+  <div class="hub-tools">
+   <div class="language-toggle segmented" aria-label="Language">
+        <button type="button" data-language="zh" aria-pressed="true" lang="zh-CN">中文</button>
+        <button type="button" data-language="en" aria-pressed="false" lang="en">English</button>
+      </div>
+   <button type="button" hidden class="secondary hub-csv"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg><span data-en="Export CSV">导出 CSV</span></button>
+  </div>
+ </div>
+</div>
+<main class="shell" id="rank" role="tabpanel" aria-labelledby="tab-rank">
     <header class="page-header">
       <div>
         <p class="source" data-en="WARCRAFT LOGS RANKINGS">WARCRAFT LOGS 统计</p>
         <h1 data-en="12.2 PTR Raid Statistics">12.2 PTR 团队副本统计数据</h1>
         <p class="subtitle" data-en="The Worldcore, The Gearhold and the Calibration Chamber · Raid attempts longer than two minutes">世界之核、齿轮堡与校准室 · 收录超过两分钟的团本击杀与灭团</p>
       </div>
-      <div class="language-toggle segmented" aria-label="Language">
-        <button type="button" data-language="zh" aria-pressed="true" lang="zh-CN">中文</button>
-        <button type="button" data-language="en" aria-pressed="false" lang="en">English</button>
-      </div>
+
     </header>
 
     <section class="controls" aria-label="榜单筛选">
@@ -80,5 +160,83 @@
     </section>
   </main>
 
+<div id="loot" lang="zh-CN" role="tabpanel" aria-labelledby="tab-loot" hidden></div><template id="loot-page"><style>
+*{box-sizing:border-box}:host{margin:0;color:#e4ebfa;background:#0e121b;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;color-scheme:dark}
+main{max-width:1270px;margin:auto;padding:36px 30px 60px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}
+h1{margin:4px 0 8px;font-size:clamp(24px,3.2vw,36px);line-height:1.35}small{letter-spacing:1.7px;color:#9dbaf9;font-size:12px;font-weight:700}p,details{color:#acbad2;margin:0}
+section{margin:23px 0 15px;padding:16px;border:1px solid #313b51;background:#171e2d;border-radius:12px}
+button,select,input{font:inherit;cursor:pointer;padding:7px 13px;color:#d5e1fc;background:#1e283b;border:1px solid #35425c;border-radius:7px;min-height:38px}
+button:hover,select:hover{border-color:#8eafe5}button[aria-pressed=true],#export{background:#b6ccff;color:#111c38;border-color:#b6ccff;font-weight:700}#export:disabled{opacity:.5}
+input{cursor:text;min-width:0;flex:1}select{max-width:100%}
+a{color:#abc9ff;text-decoration:none}a:hover{text-decoration:underline}#found{color:#c6d4ee;font-variant-numeric:tabular-nums}#found b{color:#ffce86}
+summary{cursor:pointer}details{margin-top:12px}details p{margin-top:8px}.scroll{overflow:auto;border:1px solid #2d374d;border-radius:10px;margin-top:12px;max-height:67vh}
+table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:10px 13px;border-bottom:1px solid #283347}th{position:sticky;top:0;background:#202a3d;color:#b9cae7;font-size:13px}
+tbody{background:#141a26}tr:hover td{background:#202b40}td:first-child a{color:#d6b1ff;font-weight:650}td:nth-child(3),td:nth-child(6),td:last-child{color:#aebed7}td:last-child{font-size:12px}#hint{margin-top:11px;font-size:13px}#empty{text-align:center;padding:40px}
+@media(max-width:650px){main{padding:20px 12px}section{padding:10px}input{flex-basis:100%}button,select{padding:7px 10px}td,th{padding:8px}}
+
+td{padding-block:7px}
+.item{display:flex;align-items:center;gap:10px;font:inherit;background:none;color:#d5adff;padding:2px 5px 2px 0;border:0;text-align:left;line-height:1.4;min-height:36px;max-width:285px;white-space:normal}
+.item b{font-weight:600}.item:hover,.item[aria-expanded=true]{color:#f8e9ff;text-decoration:underline;text-underline-offset:3px}
+.item img,.tipHead img{width:33px;height:33px;flex-shrink:0;border:1px solid #6f5b88;border-radius:6px;background:#101626}
+.item em{display:block;font-style:normal;font-size:11px;color:#77d9bc;letter-spacing:.03em;margin-top:2px}
+.item em.active{color:#ffcb7c}#tip{position:fixed;z-index:1000;overflow:auto;width:min(365px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border-radius:12px;padding:16px;border:1px solid #6e7894;background:#111828;box-shadow:0 14px 45px #000a;color:#eff3ff;line-height:1.6;overscroll-behavior:contain;overflow-wrap:anywhere}
+#tip:not(.fixed){pointer-events:none}
+.tipHead{display:flex;gap:11px;align-items:center}.tipHead img{width:44px;height:44px}.tipHead strong{display:block;font-size:17px;line-height:1.4;color:#dab4ff}.tipHead span{display:block;font-size:12px;color:#9eaec8}
+#tip .sub{color:#ffce86;font-size:13px;display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+#tip .attrs{display:flex;flex-direction:column;gap:1px;margin-top:6px;font-variant-numeric:tabular-nums}
+#tip .minor{color:#87e8b3}
+#tip .effect{font-size:14px;color:#a6efc2;white-space:pre-line;padding-top:9px;border-top:1px solid #313c54;margin-top:10px}
+#tip .effect b{color:#82dab0;display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
+#tip .effect.use b{color:#ffd093}#tip .effect.use{color:#e9ecfa}
+#tip .source{border-top:1px solid #313c54;margin-top:12px;padding-top:9px;font-size:12px;color:#bac8e1;display:flex;justify-content:space-between;gap:7px}
+#tip .bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12px;color:#9eafc9}
+#tip .close{margin-left:auto;flex:0 0 26px;border:0;min-height:26px;font-size:20px;line-height:1.2;padding:0;background:transparent;color:#acbedb}
+#tip:not(.fixed) .close,#tip:not(.fixed) a,#tip.fixed .pinHint{display:none}
+@media(max-width:650px){.item{min-width:160px}#tip{max-height:calc(100dvh - 24px)}}
+#filters{display:grid;grid-template-columns:1.55fr 2fr 1.06fr 1fr 1.12fr minmax(332px,3.05fr);gap:9px;align-items:center}
+#filters>*{min-width:0}#filters select{width:100%;padding-inline:8px;height:40px}
+#filters .search{display:flex;gap:9px;grid-column:1/-1}#reset{width:110px}
+#specs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#specs button{display:flex;align-items:center;gap:4px;padding:5px 6px;height:40px;white-space:nowrap}
+#specs img{width:22px;height:22px;border-radius:5px}
+#specs button[aria-pressed=true]{border-color:var(--class);background:#28334a;color:var(--class);box-shadow:inset 0 -2px var(--class)}
+#specs .muted{font-size:13px;color:#9eafc9;padding-left:4px}
+@media(max-width:1150px){#filters{grid-template-columns:repeat(4,minmax(0,1fr))}#specs{grid-column:span 3}}
+@media(max-width:750px){#filters{grid-template-columns:repeat(2,minmax(0,1fr))}#specs{grid-column:1/-1}#filters #class{grid-column:1/-1}#specs button{padding-inline:4px;font-size:13px}#specs img{width:20px;height:20px}#reset{width:76px}}
+td,th{padding-inline:9px}
+td:nth-child(3){white-space:normal;min-width:120px;max-width:165px}
+#tip .sub{flex-wrap:wrap}#tip .track{margin-left:auto;white-space:nowrap}
+#tip .fabled{color:#e2b5ff}#tip .sub span{max-width:100%}
+
+#boss option:disabled{font-weight:700;color:#e4ebfa;background:#1e283b}
+:host{background:transparent;display:block}
+:host([hidden]),#export{display:none!important}
+main{max-width:1250px;padding:30px 32px 60px}
+header{font:16px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}
+header small{display:block;margin-bottom:5px;font-size:.78rem;letter-spacing:.09em;color:#f4c384}
+h1{margin:0;font-size:clamp(26px,3.1vw,38px);line-height:1.28;letter-spacing:-.04em}
+header p{margin-top:8px;color:#a5b0c8;font-size:.9rem}
+section{margin-top:22px;background:#191d28;border-color:#30374b}
+@media(max-width:900px){main{padding-top:22px}}
+@media(max-width:680px){main{padding:22px 14px 40px}}
+</style>
+<main><header><div><small>MIDNIGHT　/　SEASON 3　·　12.2.0.71509</small><h1>地下城与团本掉落手册</h1><p>12.2 PTR　·　赛季八本　·　世界之核　·　齿轮堡　·　地下堡　·　异闻装备　·　2026 年 12 月 16 日</p></div><button id="export">导出筛选结果 CSV</button></header>
+<section><div id="filters">
+<select id="dungeon" aria-label="副本"></select>
+<select id="boss" aria-label="首领"></select>
+<select id="slot" aria-label="部位与类型"></select>
+<select id="stat" aria-label="属性"></select>
+<select id="class" aria-label="拾取职业"><option value="">全部职业</option></select>
+<div id="specs" role="group" aria-label="拾取专精"></div>
+<div class="search"><input type="search" id="q" placeholder="物品、首领、ID 或效果" aria-label="搜索"><button id="reset">重置</button></div>
+</div><p id="hint"></p></section>
+<div class="row"><div id="found" aria-live="polite"></div><p>悬停查看详情 · 点击固定 · Esc 关闭</p></div>
+<div class="scroll"><table><thead><tr><th>物品</th><th>副本</th><th>手册首领</th><th>部位与类型</th><th>主属性</th><th>副属性</th><th>ID</th></tr></thead><tbody></tbody></table><p id="empty" hidden>没有匹配项，请更换筛选条件。</p></div>
+<details><summary>数据来源与筛选口径</summary>
+<p>图标和说明内嵌在文件里。装备属性和特效依据 <a href="https://www.wowhead.com/ptr-2/">Wowhead 12.2 PTR</a> 的英文物品提示整理成中文，大秘境与常规团本按史诗 6/6（380）预览，世界之核的<a href="https://www.wowhead.com/ptr/news/myth-9-6-loot-returns-on-last-two-mythic-bosses-on-patch-12-2-ptr-384095">阿扎达斯的回响与萨拉塔斯按史诗 9/6（389）</a>标注。兑换物按来源标注预览装等。实际掉落等级、加成与职业修正可能不同。冷却按提示标注，未列出的内部冷却不作推断。</p><p>基于 12.2.0.71509 的 <a href="https://wago.tools/db2/JournalEncounterItem?build=12.2.0.71509">手册物品</a>、<a href="https://wago.tools/db2/JournalItemXDifficulty?build=12.2.0.71509">难度关联</a>、<a href="https://wago.tools/db2/ItemSparse?build=12.2.0.71509">物品属性</a> 和 <a href="https://wago.tools/db2/ItemSpecOverride?build=12.2.0.71509">拾取专精覆盖表</a>。副属性按预览装等下的实际数值从大到小排列，装备升级和特效可能影响实际属性。</p><p>拾取范围优先采用物品专精覆盖表，其余依据 <a href="https://wago.tools/db2/ItemSpec?build=12.2.0.71509">ItemSpec</a> 等级 90 规则、职业限制、主属性、护甲及武器类型推算。仅选职业时合并该职业各专精。团队副本包含世界之核和齿轮堡的装备与套装兑换物，通用珍玩向全部职业展示。此处展示适用专精，不保证实际分配或交易资格。</p>
+<p>大秘境候选须同时有史诗手册来源及 <a href="https://www.raidbots.com/static/data/xptr/equippable-items.json">Raidbots XPTR</a> 对应副本的大秘境来源，去掉外观和有争议的条目。首领用于查手册归属。PTR 尚会变动。<a href="https://us.forums.blizzard.com/en/wow/t/feedback-midnight-season-3-dungeon-testing-december-3rd/2436784">失落的矮人已停用</a>，原有 6 件物品及另两件缺少大秘境来源的武器未计入。</p>
+<p>地下堡采用 <a href="https://www.raidbots.com/static/data/xptr/instances.json">Raidbots XPTR 第三赛季</a>的地下堡物品池，按英雄 6/6（367）预览，未指定单独首领。部分中文名称和效果为译文。</p>
+<p><a href="https://www.wowhead.com/news/blizzard-introduces-new-fabled-gear-with-brand-new-stats-midnight-season-3-384031">异闻装备</a>由化生台制作，单列装等 389 的成品。常规副属性与<a href="https://www.wowhead.com/ptr/news/what-do-fabled-stats-do-on-gear-in-patch-12-2-384149">异闻词条</a>分别列出，异闻词条数值来自物品提示。</p></details>
+</main><aside id="tip" aria-label="物品详情" hidden></aside></template>
 </body>
 </html>
